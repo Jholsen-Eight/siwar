@@ -2,64 +2,75 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreClienteRequest;
+use App\Http\Requests\UpdateClienteRequest;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
 
 class ClienteController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        $buscar = $request->input('buscar');
+
+        $clientes = Cliente::query()
+            ->when($buscar, function ($query, $buscar) {
+                $query->where('numero_documento', 'ilike', "%{$buscar}%")
+                      ->orWhere('nombre_razon', 'ilike', "%{$buscar}%");
+            })
+            ->orderByDesc('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('clientes.index', compact('clientes', 'buscar'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        //
+        return view('clientes.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(StoreClienteRequest $request)
     {
-        //
+        Cliente::create($request->validated());
+
+        return redirect()
+            ->route('clientes.index')
+            ->with('success', 'Cliente registrado correctamente.');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(Cliente $cliente)
     {
-        //
+        $cliente->load(['pedidos.servicio', 'ventas']);
+        return view('clientes.show', compact('cliente'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(Cliente $cliente)
     {
-        //
+        return view('clientes.edit', compact('cliente'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Cliente $cliente)
+    public function update(UpdateClienteRequest $request, Cliente $cliente)
     {
-        //
+        $cliente->update($request->validated());
+
+        return redirect()
+            ->route('clientes.index')
+            ->with('success', 'Datos del cliente actualizados.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Cliente $cliente)
     {
-        //
+        if ($cliente->pedidos()->exists() || $cliente->ventas()->exists()) {
+            return redirect()
+                ->route('clientes.index')
+                ->with('error', 'No se puede eliminar el cliente porque tiene pedidos o ventas registrados.');
+        }
+
+        $cliente->delete();
+
+        return redirect()
+            ->route('clientes.index')
+            ->with('success', 'Cliente eliminado correctamente.');
     }
 }
