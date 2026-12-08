@@ -18,7 +18,7 @@ class Gasto extends Model
         'fecha' => 'date',
     ];
 
-    public function usuario()
+    public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }
